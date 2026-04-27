@@ -14,7 +14,7 @@ Five deep-learning base architectures plus one advanced (2024-era) Transformer e
 
 | Rank | Model | Test Acc | Params | Epochs | Train time |
 |------|----------------|---------|---------|--------|------------|
-| 1 | 1D-CNN | **0.9264** | 106 118 | 29 | 29 s |
+| 1 | **1D-CNN** | **0.9264** | 106 118 | 29 | 29 s |
 | 2 | Transformer (PatchTST/iTransformer-inspired) | 0.9233 | 72 006 | 25 | 38 s |
 | 3 | GRU | 0.9009 | 39 750 | 38 | 1022 s |
 | 4 | LSTM | 0.8965 | 52 870 | 22 | 39 s |
@@ -25,10 +25,44 @@ Five deep-learning base architectures plus one advanced (2024-era) Transformer e
 
 ---
 
+## Results at a glance
+
+### Test accuracy by model
+
+![Test accuracy](results/test_accuracy.png)
+
+The 1D-CNN narrowly beats the Transformer; both clearly out-perform the recurrent baselines. The CNN-LSTM hybrid under-converges under the uniform learning rate.
+
+### Weighted accuracy / precision / recall / F1
+
+![Weighted metrics](results/metrics_weighted.png)
+
+For balanced datasets like this one, accuracy and F1 track each other closely, so the same ranking holds across all four metrics.
+
+### Per-epoch training curves
+
+![Loss and accuracy curves](results/curves.png)
+
+Solid lines are validation, dashed lines are training. For the better models, the train and validation curves stay close — confirming that dropout (p = 0.4) and early stopping (patience = 8) successfully controlled overfitting on this ~7 k-window dataset.
+
+### Confusion matrices
+
+![Confusion matrices](results/confusion_matrices.png)
+
+Almost all errors of the top models are concentrated in the SITTING ↔ STANDING pair. Both are static postures with a similar gravity vector at the waist, so the residual confusion is intrinsic to waist-mounted sensor placement, not a model failure.
+
+### Per-class F1 by model
+
+![Per-class F1](results/per_class_f1.png)
+
+The dynamic activities (walking variants, laying) are classified almost perfectly by every reasonable model. The gap between models is driven by their handling of the static SITTING and STANDING classes.
+
+---
+
 ## Methodology
 
 - **Input:** raw 9-channel × 128-timestep windows (no hand-crafted features)
-- **Preprocessing:** per-channel z-score standardisation, statistics fitted on training data only
+- **Preprocessing:** per-channel z-score standardisation, statistics fitted on training data only (no test-set leakage)
 - **Train / val / test split:** 6 617 / 735 / 2 947 (subject-disjoint test set)
 - **Loss:** Categorical Cross-Entropy
 - **Optimiser:** Adam, lr = 1 × 10⁻³
@@ -39,14 +73,25 @@ Five deep-learning base architectures plus one advanced (2024-era) Transformer e
 
 ---
 
+## Architectures
+
+| Model | Description |
+|-------|-------------|
+| **SimpleRNN** | 2 stacked vanilla RNN layers (tanh, hidden 64). Baseline; suffers from vanishing gradients across 128 timesteps. |
+| **LSTM** | 2 stacked LSTM layers (hidden 64). Gating fixes the vanishing-gradient problem. |
+| **GRU** | 2 stacked GRU layers (hidden 64). Lighter alternative to LSTM. |
+| **1D-CNN** | 4 conv layers (64, 64, 128, 128 filters) → adaptive max-pool → dense head. Local convolutions match the physics of HAR windows. |
+| **CNN-LSTM** | 2 conv layers (DeepConvLSTM-style feature extractor) → LSTM(64) → dense. |
+| **Transformer** | Patch-based encoder (16 patches × 8 timesteps), d_model 64, 4 heads, 2 layers, sinusoidal positional encoding, GELU. Inspired by PatchTST (ICLR 2023) and iTransformer (ICLR 2024). |
+
+---
+
 ## Repository layout
 
 ```
 .
 ├── har_train_compare.py            # Train SimpleRNN, LSTM, GRU, 1D-CNN, CNN-LSTM
 ├── train_transformer_and_finalize.py  # Train Transformer; regenerate all plots
-├── fill_report.py                  # Generate the filled Word report from the template
-├── Deep_Learning_Project_Report_HAR.docx   # Final project report
 ├── results/
 │   ├── curves.png                  # Per-epoch train/val accuracy & loss
 │   ├── test_accuracy.png           # Test-accuracy bar chart
@@ -56,6 +101,7 @@ Five deep-learning base architectures plus one advanced (2024-era) Transformer e
 │   ├── metrics_weighted.csv
 │   ├── summary.csv
 │   └── results.json                # Full training histories + predictions
+├── LICENSE
 └── README.md
 ```
 
@@ -70,7 +116,7 @@ Five deep-learning base architectures plus one advanced (2024-era) Transformer e
 ### 1. Install dependencies
 
 ```bash
-pip install torch numpy pandas scikit-learn matplotlib seaborn python-docx
+pip install torch numpy pandas scikit-learn matplotlib seaborn
 ```
 
 ### 2. Get the dataset
@@ -98,14 +144,6 @@ python train_transformer_and_finalize.py
 
 Adds the Transformer to `results.json` and re-renders every plot to include all six models.
 
-### 5. Generate the Word report
-
-```bash
-python fill_report.py
-```
-
-Writes `Deep_Learning_Project_Report_HAR.docx`.
-
 ---
 
 ## Key findings
@@ -116,6 +154,20 @@ Writes `Deep_Learning_Project_Report_HAR.docx`.
 - **SimpleRNN underperforms** because of vanishing gradients across the 128-timestep window.
 - **CNN-LSTM under-converged** at the uniform 1e-3 learning rate. Hybrid CNN-RNN models are sensitive to learning-rate scheduling.
 - **Residual errors are concentrated in the SITTING ↔ STANDING pair.** Both are static postures with a similar gravity vector at the waist — this confusion is intrinsic to waist-mounted sensor placement, not a model failure.
+
+---
+
+## Per-class performance of the best model (1D-CNN)
+
+| Class | Precision | Recall | F1 | Support |
+|-------|-----------|--------|------|---------|
+| WALKING            | 1.00 | 0.95 | 0.97 | 496 |
+| WALKING_UPSTAIRS   | 0.98 | 0.94 | 0.96 | 471 |
+| WALKING_DOWNSTAIRS | 0.89 | 1.00 | 0.94 | 420 |
+| SITTING            | 0.86 | 0.80 | 0.83 | 491 |
+| STANDING           | 0.84 | 0.88 | 0.86 | 532 |
+| LAYING             | 0.99 | 1.00 | 1.00 | 537 |
+| **Accuracy**       |      |      | **0.93** | **2 947** |
 
 ---
 
