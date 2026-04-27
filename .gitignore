@@ -1,0 +1,41 @@
+# Dataset (do not upload — re-download from UCI)
+UCI HAR Dataset/
+UCI HAR Dataset.names
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Office temp / lock files
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# Logs
+*.log
+
+# Editor / IDE
+.vscode/
+.idea/
+.claude/
+
+# Original template (instructor file — keep filled-in copy only)
+Deep_Learning_Project_Report_Template.docx
+
+# Personal write-ups (kept local, not pushed)
+results/REPORT.md
+results/JOURNEY.md

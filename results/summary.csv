@@ -1,0 +1,7 @@
+model,test_acc,params,epochs_run,train_time_s
+1D-CNN,0.9264,106118,29,29.2
+Transformer,0.9233,72006,25,38.1
+GRU,0.9009,39750,38,1022.3
+LSTM,0.8965,52870,22,38.7
+SimpleRNN,0.7764,13510,14,154.6
+CNN-LSTM,0.6339,57158,11,11.1
